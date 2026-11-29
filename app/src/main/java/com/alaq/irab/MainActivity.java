@@ -6,6 +6,13 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
+import android.content.res.ColorStateList;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
@@ -16,6 +23,15 @@ public class MainActivity extends Activity {
     LinearLayout main;
     EditText surahInput, ayahInput, textInput;
     TextView result;
+
+    String[] books = {
+        "irab-alquran-02.txt",
+        "irab-alquran-03.txt",
+        "irab-alquran-04.txt",
+        "irab-alquran-06.txt",
+        "irab-alquran-07.txt",
+        "irab-alquran-08.txt"
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,24 +71,22 @@ public class MainActivity extends Activity {
         ayahInput = addInput("رقم الآية");
 
         addButton("بحث عن إعراب الآية", v ->
-            showMessage("سيتم ربط البحث بكتب الكرباسي في المرحلة القادمة.")
+            showMessage("سيتم ربط البحث بالسورة والآية في المرحلة التالية.")
         );
 
         addHeading("البحث النصي");
 
         textInput = addInput("اكتب كلمة أو جملة للبحث");
 
-        addButton("بحث في الأجزاء", v ->
-            showMessage("سيتم تجهيز فهرس البحث النصي للأجزاء السبعة.")
-        );
+        addButton("بحث في الكتب", v -> searchBooks());
 
         addHeading("نتائج البحث");
 
         result = new TextView(this);
-        result.setText("نتائج الإعراب ستظهر هنا");
-        result.setTextSize(17);
+        result.setText("اكتب كلمة ثم اضغط بحث في الكتب");
+        result.setTextSize(16);
         result.setTextColor(dark);
-        result.setGravity(Gravity.CENTER);
+        result.setGravity(Gravity.RIGHT);
         result.setPadding(15, 25, 15, 25);
         result.setBackgroundColor(Color.WHITE);
         main.addView(result, fullWidth());
@@ -84,6 +98,79 @@ public class MainActivity extends Activity {
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, 30, 0, 10);
         main.addView(footer);
+    }
+
+    void searchBooks() {
+        String query = normalize(textInput.getText().toString());
+
+        if (query.isEmpty()) {
+            showMessage("اكتب كلمة أو عبارة للبحث أولاً.");
+            return;
+        }
+
+        result.setText("جارٍ البحث في الكتب الستة...");
+
+        new Thread(() -> {
+            StringBuilder output = new StringBuilder();
+            int count = 0;
+
+            for (String book : books) {
+                if (count >= 30) break;
+
+                String path = "books/text/" + book;
+
+                try (InputStream stream = getAssets().open(path);
+                     BufferedReader reader = new BufferedReader(
+                         new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+
+                    String line;
+
+                    while ((line = reader.readLine()) != null) {
+                        if (count >= 30) break;
+
+                        if (normalize(line).contains(query)) {
+                            output.append("\n━━━━━━━━━━━━━━\n");
+                            output.append("الجزء: ");
+                            output.append(book.replace("irab-alquran-", "")
+                                              .replace(".txt", ""));
+                            output.append("\n\n");
+                            output.append(line.trim());
+                            output.append("\n");
+
+                            count++;
+                        }
+                    }
+
+                } catch (Exception e) {
+                    output.append("\nتعذر قراءة الملف: ");
+                    output.append(book);
+                    output.append("\n");
+                }
+            }
+
+            final String finalOutput;
+
+            if (count == 0) {
+                finalOutput = "لم يتم العثور على نتائج.\nجرّب كلمة أخرى.";
+            } else {
+                finalOutput = "عدد النتائج المعروضة: " + count
+                    + "\n" + output.toString();
+            }
+
+            runOnUiThread(() -> result.setText(finalOutput));
+
+        }).start();
+    }
+
+    String normalize(String text) {
+        return text
+            .replaceAll("[\\u064B-\\u065F\\u0670]", "")
+            .replace("أ", "ا")
+            .replace("إ", "ا")
+            .replace("آ", "ا")
+            .replace("ى", "ي")
+            .toLowerCase(Locale.ROOT)
+            .trim();
     }
 
     LinearLayout.LayoutParams fullWidth() {
@@ -111,9 +198,11 @@ public class MainActivity extends Activity {
         input.setPadding(15, 12, 15, 12);
         input.setBackgroundColor(Color.WHITE);
         input.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+
         LinearLayout.LayoutParams params = fullWidth();
         params.bottomMargin = 12;
         main.addView(input, params);
+
         return input;
     }
 
@@ -123,9 +212,10 @@ public class MainActivity extends Activity {
         button.setTextColor(Color.WHITE);
         button.setTextSize(16);
         button.setBackgroundTintList(
-            android.content.res.ColorStateList.valueOf(green)
+            ColorStateList.valueOf(green)
         );
         button.setOnClickListener(listener);
+
         LinearLayout.LayoutParams params = fullWidth();
         params.bottomMargin = 12;
         main.addView(button, params);
