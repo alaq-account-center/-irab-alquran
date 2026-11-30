@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
     int cream = Color.rgb(247, 246, 238);
 
     LinearLayout main;
-    EditText surahInput, ayahInput, textInput;
+    EditText ayahTextInput, textInput;
     TextView result;
 
     String[] books = {
@@ -66,12 +66,10 @@ public class MainActivity extends Activity {
         subtitle.setPadding(0, 0, 0, 25);
         main.addView(subtitle);
 
-        addHeading("البحث عن آية");
+        addHeading("البحث عن إعراب آية");
 
-        surahInput = addInput("اسم السورة");
-        ayahInput = addInput("رقم الآية");
-
-        addButton("بحث عن إعراب الآية", v -> searchAyah());
+        ayahTextInput = addInput("اكتب نص الآية أو جزءاً منها");
+        addButton("بحث عن إعراب الآية", v -> searchAyahText());
 
         addHeading("البحث النصي");
 
@@ -132,45 +130,26 @@ public class MainActivity extends Activity {
         addButton("العودة إلى الصفحة الرئيسية", v -> recreate());
     }
 
-void searchAyah() {
-    String surah = normalize(surahInput.getText().toString());
-    String numberText = ayahInput.getText().toString().trim();
+void searchAyahText() {
+    String query = normalize(ayahTextInput.getText().toString().trim());
 
-    if (surah.isEmpty() || numberText.isEmpty()) {
-        showMessage("اكتب اسم السورة ورقم الآية.");
+    if (query.length() < 3) {
+        showMessage("اكتب الآية أو جزءاً منها، ثلاثة أحرف على الأقل.");
         return;
     }
 
-    numberText = numberText.replace('٠','0').replace('١','1')
-        .replace('٢','2').replace('٣','3').replace('٤','4')
-        .replace('٥','5').replace('٦','6').replace('٧','7')
-        .replace('٨','8').replace('٩','9');
-
-    final int ayah;
-    try {
-        ayah = Integer.parseInt(numberText);
-    } catch (Exception e) {
-        showMessage("رقم الآية غير صحيح.");
-        return;
-    }
-
-    if (ayah < 1) {
-        showMessage("رقم الآية غير صحيح.");
-        return;
-    }
-
-    result.setText("جارٍ البحث...");
+    result.setText("جارٍ البحث عن الآية في الكتب...");
 
     new Thread(() -> {
         String output = null;
 
         for (String book : books) {
-            boolean insideSurah = false;
-            boolean foundAyah = false;
+            String currentSurah = "";
             boolean collectingVerse = false;
-
-            StringBuilder section = new StringBuilder();
+            boolean foundAyah = false;
             StringBuilder verseHeader = new StringBuilder();
+            StringBuilder section = new StringBuilder();
+            int matchedNumber = 0;
 
             try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(
@@ -183,21 +162,20 @@ void searchAyah() {
                     String t = line.trim();
 
                     if (t.matches("^[0-9٠-٩]+\\s*[ـ-]\\s*سورة\\s*.+")) {
-                        if (insideSurah) break;
-
-                        String name = t.replaceFirst(
-                            "^[0-9٠-٩]+\\s*[ـ-]\\s*سورة\\s*", "");
-
-                        insideSurah = normalize(name).equals(surah);
+                        currentSurah = t.replaceFirst(
+                            "^[0-9٠-٩]+\\s*[ـ-]\\s*سورة\\s*", ""
+                        ).trim();
+                        collectingVerse = false;
+                        verseHeader.setLength(0);
                         continue;
                     }
-
-                    if (!insideSurah) continue;
 
                     boolean startsVerse =
                         t.startsWith("(") && !t.contains(":)");
 
-                    if (foundAyah && startsVerse) break;
+                    if (foundAyah && startsVerse) {
+                        break;
+                    }
 
                     if (!foundAyah && startsVerse) {
                         collectingVerse = true;
@@ -225,8 +203,13 @@ void searchAyah() {
                         if (m.find()) {
                             collectingVerse = false;
 
-                            if (Integer.parseInt(m.group(1)) == ayah) {
+                            String headerText = normalize(
+                                verseHeader.toString()
+                            );
+
+                            if (headerText.contains(query)) {
                                 foundAyah = true;
+                                matchedNumber = Integer.parseInt(m.group(1));
                                 section.append(verseHeader);
                             }
 
@@ -236,8 +219,8 @@ void searchAyah() {
                 }
 
                 if (foundAyah) {
-                    output = "السورة: " + surah
-                        + "\nرقم الآية: " + ayah
+                    output = "السورة: " + currentSurah
+                        + "\nرقم الآية: " + matchedNumber
                         + "\nالجزء: " + book
                         + "\n\n" + section.toString();
                     break;
@@ -248,12 +231,13 @@ void searchAyah() {
         }
 
         final String answer = output == null
-            ? "لم يتم العثور على الآية."
+            ? "لم يتم العثور على الآية. جرّب كتابة جزء أطول أو مطابق من نصها."
             : output;
 
         runOnUiThread(() -> result.setText(answer));
     }).start();
 }
+
     void searchBooks() {
         String query = normalize(textInput.getText().toString());
 
