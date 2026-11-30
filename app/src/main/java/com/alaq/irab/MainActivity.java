@@ -134,7 +134,10 @@ void searchAyah() {
         for (String book : books) {
             boolean insideSurah = false;
             boolean foundAyah = false;
+            boolean collectingVerse = false;
+
             StringBuilder section = new StringBuilder();
+            StringBuilder verseHeader = new StringBuilder();
 
             try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(
@@ -151,46 +154,58 @@ void searchAyah() {
 
                         String name = t.replaceFirst(
                             "^[0-9٠-٩]+\\s*[ـ-]\\s*سورة\\s*", "");
+
                         insideSurah = normalize(name).equals(surah);
                         continue;
                     }
 
                     if (!insideSurah) continue;
 
-                    if (t.startsWith("(")
-                        && t.matches(".*\\([0-9٠-٩]+\\).*")
-                        && !t.contains(":)")) {
+                    boolean startsVerse =
+                        t.startsWith("(") && !t.contains(":)");
 
-                        if (foundAyah) break;
+                    if (foundAyah && startsVerse) break;
 
-                        String numbers = t.replace('٠','0').replace('١','1')
+                    if (!foundAyah && startsVerse) {
+                        collectingVerse = true;
+                        verseHeader.setLength(0);
+                        verseHeader.append(t).append("\n");
+                    } else if (collectingVerse) {
+                        verseHeader.append(t).append("\n");
+                    } else if (foundAyah) {
+                        section.append(t).append("\n");
+                    }
+
+                    if (collectingVerse) {
+                        String normalizedLine = t
+                            .replace('٠','0').replace('١','1')
                             .replace('٢','2').replace('٣','3')
                             .replace('٤','4').replace('٥','5')
                             .replace('٦','6').replace('٧','7')
                             .replace('٨','8').replace('٩','9');
 
                         java.util.regex.Matcher m =
-                            java.util.regex.Pattern.compile("\\(([0-9]+)\\)")
-                            .matcher(numbers);
+                            java.util.regex.Pattern
+                                .compile("\\(([0-9]+)\\)\\)\\s*$")
+                                .matcher(normalizedLine);
 
-                        while (m.find()) {
+                        if (m.find()) {
+                            collectingVerse = false;
+
                             if (Integer.parseInt(m.group(1)) == ayah) {
                                 foundAyah = true;
-                                section.append(t).append("\n");
-                                break;
+                                section.append(verseHeader);
                             }
+
+                            verseHeader.setLength(0);
                         }
-
-                        continue;
-                    }
-
-                    if (foundAyah) {
-                        section.append(t).append("\n");
                     }
                 }
 
                 if (foundAyah) {
-                    output = "الجزء: " + book
+                    output = "السورة: " + surah
+                        + "\nرقم الآية: " + ayah
+                        + "\nالجزء: " + book
                         + "\n\n" + section.toString();
                     break;
                 }
