@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     TextView result;
 
     String[] books = {
+        "irab-alquran-01.txt",
         "irab-alquran-02.txt",
         "irab-alquran-03.txt",
         "irab-alquran-04.txt",
@@ -70,9 +71,7 @@ public class MainActivity extends Activity {
         surahInput = addInput("اسم السورة");
         ayahInput = addInput("رقم الآية");
 
-        addButton("بحث عن إعراب الآية", v ->
-            showMessage("سيتم ربط البحث بالسورة والآية في المرحلة التالية.")
-        );
+        addButton("بحث عن إعراب الآية", v -> searchAyah());
 
         addHeading("البحث النصي");
 
@@ -100,6 +99,113 @@ public class MainActivity extends Activity {
         main.addView(footer);
     }
 
+void searchAyah() {
+    String surah = normalize(surahInput.getText().toString());
+    String numberText = ayahInput.getText().toString().trim();
+
+    if (surah.isEmpty() || numberText.isEmpty()) {
+        showMessage("اكتب اسم السورة ورقم الآية.");
+        return;
+    }
+
+    numberText = numberText.replace('٠','0').replace('١','1')
+        .replace('٢','2').replace('٣','3').replace('٤','4')
+        .replace('٥','5').replace('٦','6').replace('٧','7')
+        .replace('٨','8').replace('٩','9');
+
+    final int ayah;
+    try {
+        ayah = Integer.parseInt(numberText);
+    } catch (Exception e) {
+        showMessage("رقم الآية غير صحيح.");
+        return;
+    }
+
+    if (ayah < 1) {
+        showMessage("رقم الآية غير صحيح.");
+        return;
+    }
+
+    result.setText("جارٍ البحث...");
+
+    new Thread(() -> {
+        String output = null;
+
+        for (String book : books) {
+            boolean insideSurah = false;
+            boolean foundAyah = false;
+            StringBuilder section = new StringBuilder();
+
+            try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(
+                    getAssets().open("books/text/" + book),
+                    StandardCharsets.UTF_8))) {
+
+                String line;
+
+                while ((line = reader.readLine()) != null) {
+                    String t = line.trim();
+
+                    if (t.matches("^[0-9٠-٩]+\\s*[ـ-]\\s*سورة\\s*.+")) {
+                        if (insideSurah) break;
+
+                        String name = t.replaceFirst(
+                            "^[0-9٠-٩]+\\s*[ـ-]\\s*سورة\\s*", "");
+                        insideSurah = normalize(name).equals(surah);
+                        continue;
+                    }
+
+                    if (!insideSurah) continue;
+
+                    if (t.startsWith("(")
+                        && t.matches(".*\\([0-9٠-٩]+\\).*")
+                        && !t.contains(":)")) {
+
+                        if (foundAyah) break;
+
+                        String numbers = t.replace('٠','0').replace('١','1')
+                            .replace('٢','2').replace('٣','3')
+                            .replace('٤','4').replace('٥','5')
+                            .replace('٦','6').replace('٧','7')
+                            .replace('٨','8').replace('٩','9');
+
+                        java.util.regex.Matcher m =
+                            java.util.regex.Pattern.compile("\\(([0-9]+)\\)")
+                            .matcher(numbers);
+
+                        while (m.find()) {
+                            if (Integer.parseInt(m.group(1)) == ayah) {
+                                foundAyah = true;
+                                section.append(t).append("\n");
+                                break;
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    if (foundAyah) {
+                        section.append(t).append("\n");
+                    }
+                }
+
+                if (foundAyah) {
+                    output = "الجزء: " + book
+                        + "\n\n" + section.toString();
+                    break;
+                }
+
+            } catch (Exception ignored) {
+            }
+        }
+
+        final String answer = output == null
+            ? "لم يتم العثور على الآية."
+            : output;
+
+        runOnUiThread(() -> result.setText(answer));
+    }).start();
+}
     void searchBooks() {
         String query = normalize(textInput.getText().toString());
 
