@@ -97,6 +97,39 @@ public class MainActivity extends Activity {
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, 30, 0, 10);
         main.addView(footer);
+        addButton("حول البرنامج", v -> showAbout());
+    }
+
+    void showAbout() {
+        main.removeAllViews();
+
+        TextView title = new TextView(this);
+        title.setText("حول برنامج إعراب القرآن");
+        title.setTextSize(24);
+        title.setTextColor(green);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(10, 30, 10, 30);
+        main.addView(title, fullWidth());
+
+        TextView details = new TextView(this);
+        details.setText(
+            "فكرة إنشاء البرنامج\n" +
+            "نصرالله غني العلاق\n\n" +
+            "مطور البرنامج\n" +
+            "عباس هاشم العلاق\n\n" +
+            "للتواصل\n" +
+            "للبرمجة وتطوير المواقع\n\n" +
+            "الهاتف: 07712464103\n" +
+            "إنستغرام: a0.1u"
+        );
+        details.setTextSize(18);
+        details.setTextColor(dark);
+        details.setGravity(Gravity.RIGHT);
+        details.setPadding(20, 30, 20, 30);
+        details.setBackgroundColor(Color.WHITE);
+        main.addView(details, fullWidth());
+
+        addButton("العودة إلى الصفحة الرئيسية", v -> recreate());
     }
 
 void searchAyah() {
